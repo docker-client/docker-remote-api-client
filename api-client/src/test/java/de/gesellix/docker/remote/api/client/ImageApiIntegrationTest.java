@@ -45,7 +45,7 @@ import de.gesellix.docker.remote.api.ContainerCreateRequest;
 import de.gesellix.docker.remote.api.ContainerCreateResponse;
 import de.gesellix.docker.remote.api.EngineApiClient;
 import de.gesellix.docker.remote.api.HistoryResponseItem;
-import de.gesellix.docker.remote.api.IdResponse;
+import de.gesellix.docker.remote.api.IDResponse;
 import de.gesellix.docker.remote.api.ImageDeleteResponseItem;
 import de.gesellix.docker.remote.api.ImageID;
 import de.gesellix.docker.remote.api.ImageInspect;
@@ -193,7 +193,7 @@ class ImageApiIntegrationTest {
     containerCreateRequest.setImage("test:commit");
     containerCreateRequest.setLabels(singletonMap(LABEL_KEY, LABEL_VALUE));
     ContainerCreateResponse container = containerApi.containerCreate(containerCreateRequest, "container-commit-test");
-    IdResponse image = imageApi.imageCommit(container.getId(), "test", "committed", null, null, null, null, null);
+    IDResponse image = imageApi.imageCommit(container.getId(), "test", "committed", null, null, null, null, null);
     assertTrue(image.getId().matches("sha256:\\w+"));
     imageApi.imageDelete("test:committed", null, null);
     containerApi.containerDelete("container-commit-test", null, null, null);

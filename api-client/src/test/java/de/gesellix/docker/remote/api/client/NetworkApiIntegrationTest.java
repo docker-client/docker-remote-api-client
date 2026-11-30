@@ -3,7 +3,8 @@ package de.gesellix.docker.remote.api.client;
 import com.squareup.moshi.Moshi;
 import de.gesellix.docker.remote.api.ContainerCreateRequest;
 import de.gesellix.docker.remote.api.EngineApiClient;
-import de.gesellix.docker.remote.api.Network;
+import de.gesellix.docker.remote.api.NetworkInspect;
+import de.gesellix.docker.remote.api.NetworkSummary;
 import de.gesellix.docker.remote.api.NetworkConnectRequest;
 import de.gesellix.docker.remote.api.NetworkCreateRequest;
 import de.gesellix.docker.remote.api.NetworkCreateResponse;
@@ -51,18 +52,18 @@ class NetworkApiIntegrationTest {
 
   @Test
   public void networkList() {
-    List<Network> networks = networkApi.networkList(null);
+    List<NetworkSummary> networks = networkApi.networkList(null);
     assertFalse(networks.isEmpty());
-    Network firstNetwork = networks.get(0);
+    NetworkSummary firstNetwork = networks.get(0);
     // is "WSL (Hyper-V firewall)" when running with WCOW
     assertTrue(firstNetwork.getName().matches("\\w+") || firstNetwork.getName().startsWith("WSL "));
   }
 
   @Test
   public void networkInspect() {
-    List<Network> networks = networkApi.networkList(null);
-    Network firstNetwork = networks.get(0);
-    Network network = networkApi.networkInspect(firstNetwork.getId(), true, firstNetwork.getScope());
+    List<NetworkSummary> networks = networkApi.networkList(null);
+    NetworkSummary firstNetwork = networks.get(0);
+    NetworkInspect network = networkApi.networkInspect(firstNetwork.getId(), true, firstNetwork.getScope());
     assertEquals(firstNetwork.getScope(), network.getScope());
   }
 
@@ -78,8 +79,8 @@ class NetworkApiIntegrationTest {
     Map<String, List<String>> filter = new HashMap<>();
     filter.put("label", singletonList(LABEL_KEY));
     String filterJson = new Moshi.Builder().build().adapter(Map.class).toJson(filter);
-    List<Network> networks = networkApi.networkList(filterJson);
-    Optional<Network> testNetwork = networks.stream().filter((n) -> n.getName().equals("test-network")).findFirst();
+    List<NetworkSummary> networks = networkApi.networkList(filterJson);
+    Optional<NetworkSummary> testNetwork = networks.stream().filter((n) -> n.getName().equals("test-network")).findFirst();
 
     assertTrue(testNetwork.isPresent());
     assertEquals(response.getId(), testNetwork.get().getId());
@@ -101,8 +102,8 @@ class NetworkApiIntegrationTest {
 
     networkApi.networkPrune(filterJson);
 
-    List<Network> networks = networkApi.networkList(filterJson);
-    Optional<Network> testNetwork = networks.stream().filter((n) -> n.getName().equals("test-network")).findAny();
+    List<NetworkSummary> networks = networkApi.networkList(filterJson);
+    Optional<NetworkSummary> testNetwork = networks.stream().filter((n) -> n.getName().equals("test-network")).findAny();
     assertFalse(testNetwork.isPresent());
 
     assertDoesNotThrow(() -> networkApi.networkDelete("test-network"));

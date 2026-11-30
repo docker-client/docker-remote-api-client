@@ -4,7 +4,7 @@ import de.gesellix.docker.authentication.AuthConfigReader;
 import de.gesellix.docker.remote.api.AuthConfig;
 import de.gesellix.docker.remote.api.EngineApiClient;
 import de.gesellix.docker.remote.api.EventMessage;
-import de.gesellix.docker.remote.api.SystemAuthResponse;
+import de.gesellix.docker.remote.api.AuthResponse;
 import de.gesellix.docker.remote.api.SystemInfo;
 import de.gesellix.docker.remote.api.SystemVersion;
 import de.gesellix.docker.remote.api.core.Cancellable;
@@ -59,19 +59,19 @@ class SystemApiIntegrationTest {
 
   @Test
   public void systemAuthWhenUnauthorized() {
-    assertThrows(ClientException.class, () -> systemApi.systemAuth(new AuthConfig("unknown-username", "a-secret", "user@example.com", null)));
+    assertThrows(ClientException.class, () -> systemApi.systemAuth(new AuthConfig("unknown-username", "a-secret", null)));
   }
 
   @Test
   public void systemAuthWhenAuthorized() {
     de.gesellix.docker.authentication.AuthConfig defaultAuthConfig = new AuthConfigReader().readDefaultAuthConfig();
-    SystemAuthResponse authResponse = systemApi.systemAuth(new AuthConfig(defaultAuthConfig.getUsername(), defaultAuthConfig.getPassword(), null, null));
+    AuthResponse authResponse = systemApi.systemAuth(new AuthConfig(defaultAuthConfig.getUsername(), defaultAuthConfig.getPassword(), null));
     assertEquals("Login Succeeded", authResponse.getStatus());
   }
 
   @Test
   public void systemDataUsage() {
-    assertDoesNotThrow(() -> systemApi.systemDataUsage());
+    assertDoesNotThrow(() -> systemApi.systemDataUsage(null, null));
   }
 
   @Test

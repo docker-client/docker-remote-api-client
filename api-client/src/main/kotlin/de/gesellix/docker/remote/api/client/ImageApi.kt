@@ -22,7 +22,7 @@ import de.gesellix.docker.remote.api.BuildPruneResponse
 import de.gesellix.docker.remote.api.ContainerConfig
 import de.gesellix.docker.remote.api.CreateImageInfo
 import de.gesellix.docker.remote.api.HistoryResponseItem
-import de.gesellix.docker.remote.api.IdResponse
+import de.gesellix.docker.remote.api.IDResponse
 import de.gesellix.docker.remote.api.ImageDeleteResponseItem
 import de.gesellix.docker.remote.api.ImageInspect
 import de.gesellix.docker.remote.api.ImagePruneResponse
@@ -440,7 +440,7 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
    * @param pause Whether to pause the container before committing (optional, default to true)
    * @param changes &#x60;Dockerfile&#x60; instructions to apply while committing (optional)
    * @param containerConfig The container configuration (optional)
-   * @return IdResponse
+   * @return IDResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
@@ -455,16 +455,16 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
     pause: Boolean?,
     changes: String?,
     containerConfig: ContainerConfig?
-  ): IdResponse {
+  ): IDResponse {
     val localVariableConfig =
       imageCommitRequestConfig(container = container, repo = repo, tag = tag, comment = comment, author = author, pause = pause, changes = changes, containerConfig = containerConfig)
 
-    val localVarResponse = request<IdResponse>(
+    val localVarResponse = request<IDResponse>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as IdResponse
+      ResponseType.Success -> (localVarResponse as Success<*>).data as IDResponse
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {

@@ -19,7 +19,6 @@ class BuildInfoExtensionsTest {
   public void getErrorFromFailedBuild() {
     ErrorDetail errorDetail = new ErrorDetail(null, "invalid reference format");
     BuildInfo buildInfo = new BuildInfo();
-    buildInfo.setError(errorDetail.getMessage());
     buildInfo.setErrorDetail(errorDetail);
     List<BuildInfo> infos = new ArrayList<>();
     infos.add(buildInfo);
@@ -33,7 +32,6 @@ class BuildInfoExtensionsTest {
   public void getHasErrorInFailedBuild() {
     ErrorDetail errorDetail = new ErrorDetail(null, "invalid reference format");
     BuildInfo buildInfo = new BuildInfo();
-    buildInfo.setError(errorDetail.getMessage());
     buildInfo.setErrorDetail(errorDetail);
     List<BuildInfo> infos = new ArrayList<>();
     infos.add(buildInfo);
@@ -59,7 +57,6 @@ class BuildInfoExtensionsTest {
   public void getImageIdFromFailedBuild() {
     ErrorDetail errorDetail = new ErrorDetail(null, "invalid reference format");
     BuildInfo buildInfo = new BuildInfo();
-    buildInfo.setError(errorDetail.getMessage());
     buildInfo.setErrorDetail(errorDetail);
     List<BuildInfo> infos = new ArrayList<>();
     infos.add(buildInfo);

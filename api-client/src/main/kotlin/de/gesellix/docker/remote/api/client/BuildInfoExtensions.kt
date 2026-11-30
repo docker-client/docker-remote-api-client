@@ -36,7 +36,7 @@ fun List<BuildInfo>.getImageId(): ImageID? {
 
 fun List<BuildInfo>.getError(): BuildInfo? {
   return this.stream()
-    .filter { (_, _, error): BuildInfo -> error != null }
+    .filter { info -> info.errorDetail != null }
     .findFirst()
     .orElse(null)
 }

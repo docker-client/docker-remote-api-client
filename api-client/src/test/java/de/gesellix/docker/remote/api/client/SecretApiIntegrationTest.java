@@ -1,7 +1,7 @@
 package de.gesellix.docker.remote.api.client;
 
 import de.gesellix.docker.remote.api.EngineApiClient;
-import de.gesellix.docker.remote.api.IdResponse;
+import de.gesellix.docker.remote.api.IDResponse;
 import de.gesellix.docker.remote.api.LocalNodeState;
 import de.gesellix.docker.remote.api.Secret;
 import de.gesellix.docker.remote.api.SecretCreateRequest;
@@ -36,7 +36,7 @@ class SecretApiIntegrationTest {
 
   SecretApi secretApi;
 
-  IdResponse defaultSecret;
+  IDResponse defaultSecret;
 
   SwarmUtil swarmUtil;
 
@@ -60,7 +60,7 @@ class SecretApiIntegrationTest {
   @Test
   public void secretCreate() {
     String encoded = Base64.getEncoder().encodeToString("secret-data".getBytes());
-    IdResponse response = secretApi.secretCreate(new SecretCreateRequest("my-secret", Collections.emptyMap(), encoded, null, null));
+    IDResponse response = secretApi.secretCreate(new SecretCreateRequest("my-secret", Collections.emptyMap(), encoded, null, null));
     assertTrue(response.getId().matches("\\w{5,}"));
 
     secretApi.secretDelete(response.getId());
@@ -69,7 +69,7 @@ class SecretApiIntegrationTest {
   @Test
   public void secretDelete() {
     String encoded = Base64.getEncoder().encodeToString("secret-data".getBytes());
-    IdResponse response = secretApi.secretCreate(new SecretCreateRequest("my-secret", Collections.emptyMap(), encoded, null, null));
+    IDResponse response = secretApi.secretCreate(new SecretCreateRequest("my-secret", Collections.emptyMap(), encoded, null, null));
 
     assertDoesNotThrow(() -> secretApi.secretDelete(response.getId()));
   }

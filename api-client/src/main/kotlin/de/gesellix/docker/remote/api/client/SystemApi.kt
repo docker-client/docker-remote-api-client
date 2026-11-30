@@ -18,7 +18,7 @@ import de.gesellix.docker.engine.RequestMethod.HEAD
 import de.gesellix.docker.engine.RequestMethod.POST
 import de.gesellix.docker.remote.api.AuthConfig
 import de.gesellix.docker.remote.api.EventMessage
-import de.gesellix.docker.remote.api.SystemAuthResponse
+import de.gesellix.docker.remote.api.AuthResponse
 import de.gesellix.docker.remote.api.SystemDataUsageResponse
 import de.gesellix.docker.remote.api.SystemInfo
 import de.gesellix.docker.remote.api.SystemVersion
@@ -55,21 +55,21 @@ class SystemApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
    * Check auth configuration
    * Validate credentials for a registry and, if available, get an identity token for accessing the registry without password.
    * @param authConfig Authentication to check (optional)
-   * @return SystemAuthResponse
+   * @return AuthResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun systemAuth(authConfig: AuthConfig?): SystemAuthResponse {
+  fun systemAuth(authConfig: AuthConfig?): AuthResponse {
     val localVariableConfig = systemAuthRequestConfig(authConfig = authConfig)
 
-    val localVarResponse = request<SystemAuthResponse>(
+    val localVarResponse = request<AuthResponse>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as SystemAuthResponse
+      ResponseType.Success -> (localVarResponse as Success<*>).data as AuthResponse
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {
@@ -106,14 +106,16 @@ class SystemApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
   /**
    * Get data usage information
    *
+   * @param type Object types, for which to compute and return data: container, image, volume, build-cache (optional)
+   * @param verbose Show detailed information on space usage (optional, default to false)
    * @return SystemDataUsageResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun systemDataUsage(): SystemDataUsageResponse {
-    val localVariableConfig = systemDataUsageRequestConfig()
+  fun systemDataUsage(type: List<String>?, verbose: Boolean?): SystemDataUsageResponse {
+    val localVariableConfig = systemDataUsageRequestConfig(type = type, verbose = verbose)
 
     val localVarResponse = request<SystemDataUsageResponse>(
       localVariableConfig
@@ -137,11 +139,21 @@ class SystemApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
   /**
    * To obtain the request config of the operation systemDataUsage
    *
+   * @param type Object types, for which to compute and return data: container, image, volume, build-cache (optional)
+   * @param verbose Show detailed information on space usage (optional, default to false)
    * @return RequestConfig
    */
-  fun systemDataUsageRequestConfig(): RequestConfig {
+  fun systemDataUsageRequestConfig(type: List<String>?, verbose: Boolean?): RequestConfig {
     val localVariableBody = null
-    val localVariableQuery: MultiValueMap = mutableMapOf()
+    val localVariableQuery: MultiValueMap = mutableMapOf<String, List<String>>()
+      .apply {
+        if (type != null) {
+          put("type", type)
+        }
+        if (verbose != null) {
+          put("verbose", listOf(verbose.toString()))
+        }
+      }
     val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
 
     return RequestConfig(

@@ -6,13 +6,13 @@ import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
-import de.gesellix.docker.remote.api.IdResponse
+import de.gesellix.docker.remote.api.IDResponse
 import java.lang.reflect.Type
 
 class IdResponseAdapter : JsonAdapter.Factory {
 
   override fun create(type: Type, annotations: MutableSet<out Annotation>, moshi: Moshi): JsonAdapter<*>? {
-    if (Types.getRawType(type) != IdResponse::class.java) {
+    if (Types.getRawType(type) != IDResponse::class.java) {
       return null
     }
 
@@ -27,7 +27,7 @@ class IdResponseAdapter : JsonAdapter.Factory {
           delegate.fromJson(reader)
         } catch (e: JsonDataException) {
           val idResponseHack = idAdapter.fromJson(peekJson)
-          IdResponse(id = idResponseHack.id)
+          IDResponse(id = idResponseHack.id)
         }
       }
 

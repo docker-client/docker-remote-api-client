@@ -17,7 +17,7 @@ import de.gesellix.docker.engine.RequestMethod
 import de.gesellix.docker.remote.api.Config
 import de.gesellix.docker.remote.api.ConfigCreateRequest
 import de.gesellix.docker.remote.api.ConfigSpec
-import de.gesellix.docker.remote.api.IdResponse
+import de.gesellix.docker.remote.api.IDResponse
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
 import de.gesellix.docker.remote.api.core.ClientException
@@ -44,21 +44,21 @@ class ConfigApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
    * Create a config
    *
    * @param body  (optional)
-   * @return IdResponse
+   * @return IDResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun configCreate(body: ConfigCreateRequest?): IdResponse {
+  fun configCreate(body: ConfigCreateRequest?): IDResponse {
     val localVariableConfig = configCreateRequestConfig(body = body)
 
-    val localVarResponse = request<IdResponse>(
+    val localVarResponse = request<IDResponse>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as IdResponse
+      ResponseType.Success -> (localVarResponse as Success<*>).data as IDResponse
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {
