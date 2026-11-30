@@ -6,7 +6,7 @@ import de.gesellix.docker.remote.api.EngineApiClient;
 import de.gesellix.docker.remote.api.ExecConfig;
 import de.gesellix.docker.remote.api.ExecInspectResponse;
 import de.gesellix.docker.remote.api.ExecStartConfig;
-import de.gesellix.docker.remote.api.IdResponse;
+import de.gesellix.docker.remote.api.IDResponse;
 import de.gesellix.docker.remote.api.core.Frame;
 import de.gesellix.docker.remote.api.testutil.DockerEngineAvailable;
 import de.gesellix.docker.remote.api.testutil.InjectDockerClient;
@@ -75,7 +75,7 @@ class ExecApiIntegrationTest {
     containerApi.containerCreate(containerCreateRequest, "container-exec-test");
     containerApi.containerStart("container-exec-test", null);
 
-    IdResponse exec = execApi.containerExec(
+    IDResponse exec = execApi.containerExec(
         "container-exec-test",
         new ExecConfig(null, true, true, null, null, null,
                        null,
@@ -121,7 +121,7 @@ class ExecApiIntegrationTest {
       execConfig.setCmd(Arrays.asList("/bin/sh", "-c", "read line && echo \"#$line#\""));
     }
 
-    IdResponse exec = execApi.containerExec("container-exec-interactive-test", execConfig);
+    IDResponse exec = execApi.containerExec("container-exec-interactive-test", execConfig);
     assertNotNull(exec.getId());
 
     Duration timeout = Duration.of(5, SECONDS);

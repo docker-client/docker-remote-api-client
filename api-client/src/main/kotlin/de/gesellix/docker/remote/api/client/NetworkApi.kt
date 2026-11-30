@@ -16,7 +16,8 @@ import de.gesellix.docker.engine.DockerClientConfig
 import de.gesellix.docker.engine.RequestMethod.DELETE
 import de.gesellix.docker.engine.RequestMethod.GET
 import de.gesellix.docker.engine.RequestMethod.POST
-import de.gesellix.docker.remote.api.Network
+import de.gesellix.docker.remote.api.NetworkInspect
+import de.gesellix.docker.remote.api.NetworkSummary
 import de.gesellix.docker.remote.api.NetworkConnectRequest
 import de.gesellix.docker.remote.api.NetworkCreateRequest
 import de.gesellix.docker.remote.api.NetworkCreateResponse
@@ -266,21 +267,21 @@ class NetworkApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, p
    * @param id Network ID or name
    * @param verbose Detailed inspect output for troubleshooting (optional, default to false)
    * @param scope Filter the network by scope (swarm, global, or local) (optional)
-   * @return Network
+   * @return NetworkInspect
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun networkInspect(id: String, verbose: Boolean?, scope: String?): Network {
+  fun networkInspect(id: String, verbose: Boolean?, scope: String?): NetworkInspect {
     val localVariableConfig = networkInspectRequestConfig(id = id, verbose = verbose, scope = scope)
 
-    val localVarResponse = request<Network>(
+    val localVarResponse = request<NetworkInspect>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as Network
+      ResponseType.Success -> (localVarResponse as Success<*>).data as NetworkInspect
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {
@@ -328,21 +329,21 @@ class NetworkApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, p
    * List networks
    * Returns a list of networks. For details on the format, see the [network inspect endpoint](#operation/NetworkInspect).  Note that it uses a different, smaller representation of a network than inspecting a single network. For example, the list of containers attached to the network is not propagated in API versions 1.28 and up.
    * @param filters JSON encoded value of the filters (a &#x60;map[string][]string&#x60;) to process on the networks list.  Available filters:  - &#x60;dangling&#x3D;&lt;boolean&gt;&#x60; When set to &#x60;true&#x60; (or &#x60;1&#x60;), returns all    networks that are not in use by a container. When set to &#x60;false&#x60;    (or &#x60;0&#x60;), only networks that are in use by one or more    containers are returned. - &#x60;driver&#x3D;&lt;driver-name&gt;&#x60; Matches a network&#39;s driver. - &#x60;id&#x3D;&lt;network-id&gt;&#x60; Matches all or part of a network ID. - &#x60;label&#x3D;&lt;key&gt;&#x60; or &#x60;label&#x3D;&lt;key&gt;&#x3D;&lt;value&gt;&#x60; of a network label. - &#x60;name&#x3D;&lt;network-name&gt;&#x60; Matches all or part of a network name. - &#x60;scope&#x3D;[\&quot;swarm\&quot;|\&quot;global\&quot;|\&quot;local\&quot;]&#x60; Filters networks by scope (&#x60;swarm&#x60;, &#x60;global&#x60;, or &#x60;local&#x60;). - &#x60;type&#x3D;[\&quot;custom\&quot;|\&quot;builtin\&quot;]&#x60; Filters networks by type. The &#x60;custom&#x60; keyword returns all user-defined networks.  (optional)
-   * @return kotlin.collections.List<Network>
+   * @return kotlin.collections.List<NetworkSummary>
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun networkList(filters: String?): List<Network> {
+  fun networkList(filters: String?): List<NetworkSummary> {
     val localVariableConfig = networkListRequestConfig(filters = filters)
 
-    val localVarResponse = request<List<Network>>(
+    val localVarResponse = request<List<NetworkSummary>>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as List<Network>
+      ResponseType.Success -> (localVarResponse as Success<*>).data as List<NetworkSummary>
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {
@@ -378,7 +379,7 @@ class NetworkApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, p
       query = localVariableQuery,
       headers = localVariableHeaders,
       body = localVariableBody,
-      elementType = Network::class.java
+      elementType = NetworkSummary::class.java
     )
   }
 

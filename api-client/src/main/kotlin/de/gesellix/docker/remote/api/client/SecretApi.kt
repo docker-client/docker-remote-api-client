@@ -16,7 +16,7 @@ import de.gesellix.docker.engine.DockerClientConfig
 import de.gesellix.docker.engine.RequestMethod.DELETE
 import de.gesellix.docker.engine.RequestMethod.GET
 import de.gesellix.docker.engine.RequestMethod.POST
-import de.gesellix.docker.remote.api.IdResponse
+import de.gesellix.docker.remote.api.IDResponse
 import de.gesellix.docker.remote.api.Secret
 import de.gesellix.docker.remote.api.SecretCreateRequest
 import de.gesellix.docker.remote.api.SecretSpec
@@ -46,22 +46,22 @@ class SecretApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
    * Create a secret
    *
    * @param body  (optional)
-   * @return IdResponse
+   * @return IDResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Suppress("UNCHECKED_CAST")
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun secretCreate(body: SecretCreateRequest?): IdResponse {
+  fun secretCreate(body: SecretCreateRequest?): IDResponse {
     val localVariableConfig = secretCreateRequestConfig(body = body)
 
-    val localVarResponse = request<IdResponse>(
+    val localVarResponse = request<IDResponse>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as IdResponse
+      ResponseType.Success -> (localVarResponse as Success<*>).data as IDResponse
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {

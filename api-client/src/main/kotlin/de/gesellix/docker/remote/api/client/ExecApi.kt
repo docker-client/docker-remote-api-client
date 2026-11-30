@@ -18,7 +18,7 @@ import de.gesellix.docker.engine.RequestMethod.POST
 import de.gesellix.docker.remote.api.ExecConfig
 import de.gesellix.docker.remote.api.ExecInspectResponse
 import de.gesellix.docker.remote.api.ExecStartConfig
-import de.gesellix.docker.remote.api.IdResponse
+import de.gesellix.docker.remote.api.IDResponse
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
 import de.gesellix.docker.remote.api.core.ClientException
@@ -57,21 +57,21 @@ class ExecApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, prox
    * Run a command inside a running container.
    * @param id ID or name of container
    * @param execConfig Exec configuration
-   * @return IdResponse
+   * @return IDResponse
    * @throws UnsupportedOperationException If the API returns an informational or redirection response
    * @throws ClientException If the API returns a client error response
    * @throws ServerException If the API returns a server error response
    */
   @Throws(UnsupportedOperationException::class, ClientException::class, ServerException::class)
-  fun containerExec(id: String, execConfig: ExecConfig): IdResponse {
+  fun containerExec(id: String, execConfig: ExecConfig): IDResponse {
     val localVariableConfig = containerExecRequestConfig(id = id, execConfig = execConfig)
 
-    val localVarResponse = request<IdResponse>(
+    val localVarResponse = request<IDResponse>(
       localVariableConfig
     )
 
     return when (localVarResponse.responseType) {
-      ResponseType.Success -> (localVarResponse as Success<*>).data as IdResponse
+      ResponseType.Success -> (localVarResponse as Success<*>).data as IDResponse
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
       ResponseType.ClientError -> {

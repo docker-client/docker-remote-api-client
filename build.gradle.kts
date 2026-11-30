@@ -77,7 +77,9 @@ allprojects {
 //      }
       dependencySubstitution {
         substitute(module("de.gesellix:docker-remote-api-model-1-41"))
-          .using(module("de.gesellix:docker-remote-api-model-1-44:2.0.202607262220"))
+          .using(module("de.gesellix:docker-remote-api-model-1-52:2.0.202611282237"))
+        substitute(module("de.gesellix:docker-remote-api-model-1-44"))
+          .using(module("de.gesellix:docker-remote-api-model-1-52:2.0.202611282237"))
       }
     }
   }
