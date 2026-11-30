@@ -93,7 +93,7 @@ dependencies {
 
   testImplementation("org.apache.commons:commons-compress:1.28.0")
   testImplementation("de.gesellix:testutil:2.0.202611282233")
-  testImplementation("de.gesellix:docker-registry:2.0.202607262217")
+  testImplementation("de.gesellix:docker-registry:2.0.202611282234")
 }
 
 tasks {
