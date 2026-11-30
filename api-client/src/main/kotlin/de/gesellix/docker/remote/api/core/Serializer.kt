@@ -16,6 +16,7 @@ object Serializer {
     .add(ByteArrayAdapter())
     .add(BigDecimalAdapter())
     .add(BigIntegerAdapter())
+    .add(URIAdapter())
 
   @JvmStatic
   val moshi: Moshi by lazy {
