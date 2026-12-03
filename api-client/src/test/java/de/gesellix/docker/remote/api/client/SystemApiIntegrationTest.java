@@ -141,7 +141,10 @@ class SystemApiIntegrationTest {
   @Test
   public void systemVersion() {
     SystemVersion systemVersion = systemApi.systemVersion();
-    assertTrue(asList("1.42", "1.43", "1.44", "1.45", "1.46", "1.47", "1.48", "1.49", "1.50", "1.51", "1.52", "1.53", "1.54").contains(systemVersion.getApiVersion()));
+    // any engine supporting at least our minimum API version, without having to list every newer release
+    String[] apiVersion = systemVersion.getApiVersion().split("\\.");
+    assertEquals("1", apiVersion[0], "unexpected API version " + systemVersion.getApiVersion());
+    assertTrue(Integer.parseInt(apiVersion[1]) >= 42, "unexpected API version " + systemVersion.getApiVersion());
   }
 
   static class SystemEventsCallback implements StreamCallback<EventMessage> {

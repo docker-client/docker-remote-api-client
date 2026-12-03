@@ -13,6 +13,7 @@ import de.gesellix.docker.remote.api.ContainerUpdateRequest;
 import de.gesellix.docker.remote.api.ContainerUpdateResponse;
 import de.gesellix.docker.remote.api.EngineApiClient;
 import de.gesellix.docker.remote.api.ExecConfig;
+import de.gesellix.docker.remote.api.ExecInspectResponse;
 import de.gesellix.docker.remote.api.ExecStartConfig;
 import de.gesellix.docker.remote.api.HostConfig;
 import de.gesellix.docker.remote.api.IdResponse;
@@ -225,6 +226,9 @@ class ContainerApiIntegrationTest {
     engineApiClient.getExecApi().execStart(
         containerExec.getId(),
         new ExecStartConfig(null, null, null));
+    // execStart doesn't wait for the command to finish: without waiting, the container might be stopped
+    // before the directory exists, which happens on slow (e.g. Windows CI) machines.
+    awaitExecFinished(containerExec.getId(), Duration.ofSeconds(30));
 
     // filesystem operations against a running Hyper-V container are not supported,
     // so we stop the container before using the archive container api
@@ -237,6 +241,23 @@ class ContainerApiIntegrationTest {
     assertEquals("gattaca.txt", archiveCopyInfo == null ? null : archiveCopyInfo.get("name"));
 
     removeContainer(engineApiClient, "container-archive-info-test");
+  }
+
+  private void awaitExecFinished(String execId, Duration timeout) {
+    long deadline = System.nanoTime() + timeout.toNanos();
+    ExecInspectResponse execInspect = engineApiClient.getExecApi().execInspect(execId);
+    while (Boolean.TRUE.equals(execInspect.getRunning()) && System.nanoTime() < deadline) {
+      try {
+        Thread.sleep(200);
+      }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(e);
+      }
+      execInspect = engineApiClient.getExecApi().execInspect(execId);
+    }
+    assertFalse(Boolean.TRUE.equals(execInspect.getRunning()), "exec still running after " + timeout);
+    assertEquals(0, execInspect.getExitCode(), "exec failed");
   }
 
   @Test
