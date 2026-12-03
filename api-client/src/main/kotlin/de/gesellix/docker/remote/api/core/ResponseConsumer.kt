@@ -3,9 +3,12 @@ package de.gesellix.docker.remote.api.core
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Types
 import de.gesellix.docker.response.JsonChunksReader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
@@ -63,8 +66,13 @@ inline fun <reified T : Any?> ResponseBody?.consumeStream(mediaType: String?): F
     "application/jsonl" -> {
       val reader = JsonChunksReader<T>(source(), Serializer.moshi)
       val events = flow {
-        while (reader.hasNext()) {
-          val next = reader.readNext(T::class.java)
+        // The blocking calls run via runInterruptible on Dispatchers.IO so that cancelling this flow's
+        // collector (e.g. a withTimeout() or an explicit Cancellable.cancel()) actually interrupts the
+        // thread blocked in the underlying read, rather than only taking effect at the next suspension
+        // point -- which never arrives if the read itself never returns. JsonChunksReader.hasNext()
+        // already checks Thread.currentThread().isInterrupted() for exactly this reason.
+        while (withContext(Dispatchers.IO) { runInterruptible { reader.hasNext() } }) {
+          val next = withContext(Dispatchers.IO) { runInterruptible { reader.readNext(T::class.java) } }
           emit(next)
         }
         this@consumeStream.closeQuietly()
@@ -87,8 +95,11 @@ fun Socket?.consumeFrames(mediaType: String?): Flow<Frame> {
     ApiClient.DockerRawStreamMediaType -> {
       val reader = FrameReader(source, mediaType)
       val events = flow {
-        while (reader.hasNext()) {
-          val next = reader.readNext(Frame::class.java)
+        // See the comment in consumeStream(): runInterruptible+Dispatchers.IO makes cancellation
+        // (withTimeout(), Cancellable.cancel()) actually interrupt the thread blocked in the underlying
+        // socket read, which FrameReader.hasNext() already anticipates via its interrupted-flag check.
+        while (withContext(Dispatchers.IO) { runInterruptible { reader.hasNext() } }) {
+          val next = withContext(Dispatchers.IO) { runInterruptible { reader.readNext(Frame::class.java) } }
           emit(next)
         }
         source.closeQuietly()
@@ -112,8 +123,9 @@ fun ResponseBody?.consumeFrames(mediaType: String?): Flow<Frame> {
     ApiClient.DockerRawStreamMediaType -> {
       val reader = FrameReader(source(), mediaType)
       val events = flow {
-        while (reader.hasNext()) {
-          val next = reader.readNext(Frame::class.java)
+        // See the comment in consumeStream()/Socket.consumeFrames() above.
+        while (withContext(Dispatchers.IO) { runInterruptible { reader.hasNext() } }) {
+          val next = withContext(Dispatchers.IO) { runInterruptible { reader.readNext(Frame::class.java) } }
           emit(next)
         }
         this@consumeFrames.closeQuietly()
