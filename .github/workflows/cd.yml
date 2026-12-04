@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+permissions:
+  # submitting the dependency graph (gradle/actions/setup-gradle)
+  contents: write
+  # publishing to GitHub Packages
+  packages: write
 jobs:
   event-file:
     # https://github.com/marketplace/actions/publish-test-results#support-fork-repositories-and-dependabot-branches
