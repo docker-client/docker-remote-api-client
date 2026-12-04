@@ -1,14 +1,29 @@
 ---
 name: CI
+# Job selection:
+# - ci-build (Ubuntu, Windows): pushes to branches other than main (main is built by cd.yml), manual runs.
+# - ci-build-macos: pushes to main, manual runs, and pull requests labelled 'ci:macos'
+#   (on adding the label and on every later push to the PR).
+#   It is slow (Docker has to be installed and a VM started), so it doesn't gate regular branch feedback.
 on:
   workflow_dispatch:
   push:
-    branches-ignore:
-      - main
+    branches:
+      - '**'
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+      - reopened
 jobs:
   event-file:
     # https://github.com/marketplace/actions/publish-test-results#support-fork-repositories-and-dependabot-branches
     name: "Event File"
+    # skip pull_request runs without 'ci:macos', so that the whole run is skipped
+    if: >-
+      github.event_name != 'pull_request'
+      || (contains(github.event.pull_request.labels.*.name, 'ci:macos')
+          && (github.event.action != 'labeled' || github.event.label.name == 'ci:macos'))
     runs-on: ubuntu-latest
     steps:
       - name: Upload
@@ -17,12 +32,14 @@ jobs:
           name: event-file
           path: ${{ github.event_path }}
   ci-build:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref != 'refs/heads/main')
     strategy:
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-15-intel
         java:
           - '21'
     runs-on: ${{ matrix.os }}
@@ -38,9 +55,6 @@ jobs:
           java-version: ${{ matrix.java }}
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Install Docker on macOS
-        if: matrix.os == 'macos-15-intel'
-        uses: douglascamata/setup-docker-macos-action@v1.1.0
       - name: Login to Docker Hub
         uses: docker/login-action@v4.8.0
         with:
@@ -59,6 +73,53 @@ jobs:
           curl -v https://registry-1.docker.io/v2/
           curl -v --head https://registry-1.docker.io/v2/gesellix/echo-server/manifests/os-windows
           go run .github/check.go
+      - name: clean build
+        run: ./gradlew clean build --info --stacktrace
+        env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ env.GITHUB_ACTOR }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload Test Results
+        # see publish-test-results.yml for workflow that publishes test results without security issues for forks
+        # https://github.com/marketplace/actions/publish-test-results#support-fork-repositories-and-dependabot-branches
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Test Results (Java ${{ matrix.java }} on ${{ matrix.os }})
+          path: '**/build/test-results/test/TEST-*.xml'
+  ci-build-macos:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'pull_request'
+          && contains(github.event.pull_request.labels.*.name, 'ci:macos')
+          && (github.event.action != 'labeled' || github.event.label.name == 'ci:macos'))
+    strategy:
+      matrix:
+        os:
+          - macos-15-intel
+        java:
+          - '21'
+    runs-on: ${{ matrix.os }}
+    # installing Docker alone takes 4 to 10 minutes, the build another ~10 minutes
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Set up JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: ${{ matrix.java }}
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Install Docker on macOS
+        uses: douglascamata/setup-docker-macos-action@v1.1.0
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: clean build
         run: ./gradlew clean build --info --stacktrace
         env:
