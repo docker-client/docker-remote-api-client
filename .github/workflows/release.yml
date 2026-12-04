@@ -6,6 +6,10 @@ on:
       - released
 #      - published
 
+permissions:
+  contents: read
+  # publishing to GitHub Packages
+  packages: write
 jobs:
   event-file:
     # https://github.com/marketplace/actions/publish-test-results#support-fork-repositories-and-dependabot-branches
