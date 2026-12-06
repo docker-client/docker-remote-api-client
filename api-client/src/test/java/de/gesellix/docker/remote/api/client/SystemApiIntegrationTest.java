@@ -11,6 +11,7 @@ import de.gesellix.docker.remote.api.core.Cancellable;
 import de.gesellix.docker.remote.api.core.ClientException;
 import de.gesellix.docker.remote.api.core.LoggingExtensionsKt;
 import de.gesellix.docker.remote.api.core.StreamCallback;
+import de.gesellix.docker.remote.api.core.StreamTimeoutException;
 import de.gesellix.docker.remote.api.testutil.DockerEngineAvailable;
 import de.gesellix.docker.remote.api.testutil.InjectDockerClient;
 import de.gesellix.docker.remote.api.testutil.TestImage;
@@ -30,6 +31,7 @@ import java.util.concurrent.CountDownLatch;
 
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -145,6 +147,79 @@ class SystemApiIntegrationTest {
     String[] apiVersion = systemVersion.getApiVersion().split("\\.");
     assertEquals("1", apiVersion[0], "unexpected API version " + systemVersion.getApiVersion());
     assertTrue(Integer.parseInt(apiVersion[1]) >= 42, "unexpected API version " + systemVersion.getApiVersion());
+  }
+
+  @Test
+  public void systemEventsTimeoutEndsTheBlockedStreamAndFails() {
+    // no event will match, so the stream stays open and the read blocks until the timeout
+    String noMatchingEvents = "{\"label\":[\"de.gesellix.docker.test.no-such-label\"]}";
+    EndOfStreamCallback callback = new EndOfStreamCallback();
+
+    long start = System.nanoTime();
+    systemApi.systemEvents(null, null, noMatchingEvents, callback, Duration.of(2, SECONDS).toMillis());
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+    assertTrue(elapsed.compareTo(Duration.of(10, SECONDS)) < 0, "the call should return soon after the timeout, took " + elapsed);
+    assertEquals(0, callback.finished);
+    assertEquals(1, callback.failures.size());
+    assertTrue(callback.failures.get(0) instanceof StreamTimeoutException, "expected a StreamTimeoutException, got " + callback.failures.get(0));
+    assertEquals(Duration.of(2, SECONDS), ((StreamTimeoutException) callback.failures.get(0)).getTimeout());
+  }
+
+  @Test
+  public void systemEventsTimeoutFailsWithDefaultCallback() {
+    String noMatchingEvents = "{\"label\":[\"de.gesellix.docker.test.no-such-label\"]}";
+    StreamCallback<EventMessage> callback = event -> log.info("{}", event);
+
+    assertThrows(StreamTimeoutException.class,
+        () -> systemApi.systemEvents(null, null, noMatchingEvents, callback, Duration.of(1, SECONDS).toMillis()));
+  }
+
+  @Test
+  public void systemEventsCancelEndsTheBlockedStreamAndFinishes() {
+    String noMatchingEvents = "{\"label\":[\"de.gesellix.docker.test.no-such-label\"]}";
+    EndOfStreamCallback callback = new EndOfStreamCallback();
+    new Timer().schedule(new TimerTask() {
+      @Override
+      public void run() {
+        callback.job.cancel();
+      }
+    }, 1000);
+
+    long start = System.nanoTime();
+    systemApi.systemEvents(null, null, noMatchingEvents, callback, Duration.of(60, SECONDS).toMillis());
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+    assertTrue(elapsed.compareTo(Duration.of(10, SECONDS)) < 0, "the call should return soon after cancel(), took " + elapsed);
+    assertEquals(1, callback.finished);
+    assertEquals(emptyList(), callback.failures);
+  }
+
+  static class EndOfStreamCallback implements StreamCallback<EventMessage> {
+
+    volatile Cancellable job = null;
+    int finished = 0;
+    List<Exception> failures = new ArrayList<>();
+
+    @Override
+    public void onStarting(Cancellable cancellable) {
+      job = cancellable;
+    }
+
+    @Override
+    public void onNext(EventMessage event) {
+      log.info("{}", event);
+    }
+
+    @Override
+    public void onFailed(Exception e) {
+      failures.add(e);
+    }
+
+    @Override
+    public void onFinished() {
+      finished++;
+    }
   }
 
   static class SystemEventsCallback implements StreamCallback<EventMessage> {

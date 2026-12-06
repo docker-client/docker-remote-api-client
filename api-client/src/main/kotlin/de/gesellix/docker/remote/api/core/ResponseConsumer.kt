@@ -4,6 +4,12 @@ import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Types
 import de.gesellix.docker.response.JsonChunksReader
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -59,6 +65,38 @@ internal suspend fun <T> readInterruptible(read: () -> T): T =
     }
   }
 
+/**
+ * Emits the elements read via [hasNext] and [readNext], until [hasNext] returns false.
+ *
+ * Interrupting a thread doesn't end every blocking read: e.g. a read on a junixsocket AFUNIXSocket
+ * (Unix domain socket, the default connection to a local engine) stays blocked until the next data arrives.
+ * So when the collector is cancelled while a read is blocked (a timeout, or Cancellable.cancel()),
+ * [cancelRead] is called to close the underlying connection, which reliably ends the read.
+ */
+@PublishedApi
+internal suspend fun <T> FlowCollector<T>.emitReads(cancelRead: () -> Unit, hasNext: () -> Boolean, readNext: () -> T) {
+  coroutineScope {
+    val completed = AtomicBoolean(false)
+    val cancelReadOnCancellation = launch(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        awaitCancellation()
+      } finally {
+        if (!completed.get()) {
+          cancelRead()
+        }
+      }
+    }
+    try {
+      while (readInterruptible { hasNext() }) {
+        emit(readInterruptible { readNext() })
+      }
+      completed.set(true)
+    } finally {
+      cancelReadOnCancellation.cancel()
+    }
+  }
+}
+
 fun ResponseBody?.consumeFile(): File? {
   if (this == null) {
     return null
@@ -79,7 +117,11 @@ fun ResponseBody?.consumeInputStream(): InputStream? {
   return source().inputStream()
 }
 
-inline fun <reified T : Any?> ResponseBody?.consumeStream(mediaType: String?): Flow<T> {
+/**
+ * @param cancelRead called when the collector of the returned flow is cancelled while reading,
+ * to end a blocking read, e.g. via [okhttp3.Call.cancel]. Without it, the body is closed.
+ */
+inline fun <reified T : Any?> ResponseBody?.consumeStream(mediaType: String?, noinline cancelRead: (() -> Unit)? = null): Flow<T> {
   if (this == null) {
     return emptyFlow()
   }
@@ -93,10 +135,7 @@ inline fun <reified T : Any?> ResponseBody?.consumeStream(mediaType: String?): F
         // thread blocked in the underlying read, rather than only taking effect at the next suspension
         // point -- which never arrives if the read itself never returns. JsonChunksReader.hasNext()
         // already checks Thread.currentThread().isInterrupted() for exactly this reason.
-        while (readInterruptible { reader.hasNext() }) {
-          val next = readInterruptible { reader.readNext(T::class.java) }
-          emit(next)
-        }
+        emitReads(cancelRead ?: { this@consumeStream.closeQuietly() }, { reader.hasNext() }, { reader.readNext(T::class.java) })
         this@consumeStream.closeQuietly()
       }
       return events
@@ -109,6 +148,7 @@ inline fun <reified T : Any?> ResponseBody?.consumeStream(mediaType: String?): F
 }
 
 fun Socket?.consumeFrames(mediaType: String?): Flow<Frame> {
+  val socket = this
   if (this == null) {
     return emptyFlow()
   }
@@ -120,10 +160,7 @@ fun Socket?.consumeFrames(mediaType: String?): Flow<Frame> {
         // See the comment in consumeStream(): runInterruptible+Dispatchers.IO makes cancellation
         // (withTimeout(), Cancellable.cancel()) actually interrupt the thread blocked in the underlying
         // socket read, which FrameReader.hasNext() already anticipates via its interrupted-flag check.
-        while (readInterruptible { reader.hasNext() }) {
-          val next = readInterruptible { reader.readNext(Frame::class.java) }
-          emit(next)
-        }
+        emitReads({ socket.cancel() }, { reader.hasNext() }, { reader.readNext(Frame::class.java) })
         source.closeQuietly()
 //        this@consumeFrames.cancel()
       }
@@ -136,7 +173,12 @@ fun Socket?.consumeFrames(mediaType: String?): Flow<Frame> {
   }
 }
 
-fun ResponseBody?.consumeFrames(mediaType: String?): Flow<Frame> {
+/**
+ * @param cancelRead called when the collector of the returned flow is cancelled while reading,
+ * to end a blocking read, e.g. via [okhttp3.Call.cancel]. Without it, the body is closed.
+ */
+@JvmOverloads
+fun ResponseBody?.consumeFrames(mediaType: String?, cancelRead: (() -> Unit)? = null): Flow<Frame> {
   if (this == null) {
     return emptyFlow()
   }
@@ -146,10 +188,7 @@ fun ResponseBody?.consumeFrames(mediaType: String?): Flow<Frame> {
       val reader = FrameReader(source(), mediaType)
       val events = flow {
         // See the comment in consumeStream()/Socket.consumeFrames() above.
-        while (readInterruptible { reader.hasNext() }) {
-          val next = readInterruptible { reader.readNext(Frame::class.java) }
-          emit(next)
-        }
+        emitReads(cancelRead ?: { this@consumeFrames.closeQuietly() }, { reader.hasNext() }, { reader.readNext(Frame::class.java) })
         this@consumeFrames.closeQuietly()
       }
       return events

@@ -24,6 +24,7 @@ import de.gesellix.docker.remote.api.ServiceUpdateRequest
 import de.gesellix.docker.remote.api.ServiceUpdateResponse
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
+import de.gesellix.docker.remote.api.core.collectInto
 import de.gesellix.docker.remote.api.core.ClientException
 import de.gesellix.docker.remote.api.core.Frame
 import de.gesellix.docker.remote.api.core.MultiValueMap
@@ -35,9 +36,6 @@ import de.gesellix.docker.remote.api.core.StreamCallback
 import de.gesellix.docker.remote.api.core.Success
 import de.gesellix.docker.remote.api.core.SuccessStream
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.net.HttpURLConnection
 import java.net.Proxy
 
@@ -320,15 +318,7 @@ class ServiceApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, p
 
     when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeoutMillis) {
-              callback.onStarting(this@launch::cancel)
-              (localVarResponse as SuccessStream<Frame>).data.collect { callback.onNext(it) }
-              callback.onFinished()
-            }
-          }
-        }
+        (localVarResponse as SuccessStream<Frame>).data.collectInto(callback, timeoutMillis)
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")

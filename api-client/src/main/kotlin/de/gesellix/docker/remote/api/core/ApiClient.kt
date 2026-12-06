@@ -265,7 +265,8 @@ open class ApiClient(
   }
 
   protected inline fun <reified T : Any?> requestStream(request: Request, client: OkHttpClient): ApiInfrastructureResponse<T?> {
-    val response = client.newCall(request).execute()
+    val call = client.newCall(request)
+    val response = call.execute()
     val mediaType = response.header(ContentType)?.substringBefore(";")?.lowercase(Locale.getDefault())
 
     // TODO: handle specific mapping types. e.g. Map<int, Class<?>>
@@ -280,7 +281,7 @@ open class ApiClient(
         response.headers.toMultimap()
       )
       response.isSuccessful -> return SuccessStream(
-        response.body.consumeStream(mediaType),
+        response.body.consumeStream(mediaType) { call.cancel() },
         response.code,
         response.headers.toMultimap()
       )
@@ -300,7 +301,8 @@ open class ApiClient(
   }
 
   protected fun requestFrames(request: Request, client: OkHttpClient): ApiInfrastructureResponse<Frame> {
-    val response = client.newCall(request).execute()
+    val call = client.newCall(request)
+    val response = call.execute()
     val mediaType = response.header(ContentType)?.substringBefore(";")?.lowercase(Locale.getDefault())
 
     // TODO: handle specific mapping types. e.g. Map<int, Class<?>>
@@ -321,7 +323,7 @@ open class ApiClient(
         response.headers.toMultimap()
       )
       response.isSuccessful -> return SuccessStream(
-        response.body.consumeFrames(mediaType),
+        response.body.consumeFrames(mediaType) { call.cancel() },
         response.code,
         response.headers.toMultimap()
       )
