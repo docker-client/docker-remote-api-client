@@ -17,6 +17,7 @@ import de.gesellix.docker.remote.api.ServiceUpdateStatus;
 import de.gesellix.docker.remote.api.Task;
 import de.gesellix.docker.remote.api.TaskSpec;
 import de.gesellix.docker.remote.api.TaskSpecContainerSpec;
+import de.gesellix.docker.remote.api.TaskState;
 import de.gesellix.docker.remote.api.core.Cancellable;
 import de.gesellix.docker.remote.api.core.Frame;
 import de.gesellix.docker.remote.api.core.LoggingExtensionsKt;
@@ -193,6 +194,49 @@ class ServiceApiIntegrationTest {
     serviceInspect = serviceApi.serviceInspect("test-service", false);
     assertEquals("another-value", serviceInspect.getSpec().getLabels().get("another-label"));
     serviceApi.serviceDelete("test-service");
+  }
+
+  @Test
+  public void serviceInspectAfterRollback() throws InterruptedException {
+    ServiceSpecUpdateConfig updateConfig = new ServiceSpecUpdateConfig(1L, null, ServiceSpecUpdateConfig.FailureAction.Rollback, Duration.ofSeconds(3).toNanos(), null, null);
+
+    TaskSpecContainerSpec containerSpec = new TaskSpecContainerSpec();
+    containerSpec.setImage(testImage.getImageWithTag());
+    serviceApi.serviceCreate(new ServiceCreateRequest("test-service-rollback", singletonMap(LABEL_KEY, LABEL_VALUE),
+                                                      new TaskSpec(null, containerSpec,
+                                                                   null, null, null, null, null, null, null, null),
+                                                      new ServiceSpecMode(new ServiceSpecModeReplicated(1L), null, null, null),
+                                                      updateConfig,
+                                                      null, null, null),
+                             null);
+    try {
+      assertTrue(awaitUtil.await(() -> {
+        List<Task> tasks = engineApiClient.getTaskApi().taskList(new Moshi.Builder().build().adapter(Map.class).toJson(singletonMap("service", singletonMap("test-service-rollback", true))));
+        return tasks.stream().anyMatch(t -> t.getStatus() != null && t.getStatus().getState() == TaskState.Running);
+      }, Duration.of(30, SECONDS)), "the service's task didn't start");
+
+      // an update whose task can't start makes the engine roll back to the previous spec
+      TaskSpecContainerSpec failingContainerSpec = new TaskSpecContainerSpec();
+      failingContainerSpec.setImage(testImage.getImageWithTag());
+      failingContainerSpec.setCommand(singletonList("command-does-not-exist"));
+      Integer serviceVersion = serviceApi.serviceInspect("test-service-rollback", false).getVersion().getIndex();
+      serviceApi.serviceUpdate("test-service-rollback", serviceVersion,
+                               new ServiceUpdateRequest("test-service-rollback", singletonMap(LABEL_KEY, LABEL_VALUE),
+                                                        new TaskSpec(null, failingContainerSpec,
+                                                                     null, null, null, null, null, null, null, null),
+                                                        new ServiceSpecMode(new ServiceSpecModeReplicated(1L), null, null, null),
+                                                        updateConfig,
+                                                        null, null, null),
+                               null, null, null);
+
+      // the engine reports "rollback_started" and "rollback_completed", which the upstream spec doesn't list
+      assertTrue(awaitUtil.await(() -> {
+        ServiceUpdateStatus updateStatus = serviceApi.serviceInspect("test-service-rollback", false).getUpdateStatus();
+        return updateStatus != null && updateStatus.getState() == ServiceUpdateStatus.State.RollbackCompleted;
+      }, Duration.of(60, SECONDS)), "the service wasn't rolled back");
+    } finally {
+      serviceApi.serviceDelete("test-service-rollback");
+    }
   }
 
   static class LogStreamCallback implements StreamCallback<Frame> {

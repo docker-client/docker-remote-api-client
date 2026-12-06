@@ -75,7 +75,7 @@ dependencies {
   implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
   implementation("org.apache.commons:commons-compress:1.28.0")
 //  implementation("com.squareup.okhttp3:logging-interceptor:${libs.versions.okhttpVersionrange.get()}!!${libs.versions.okhttp.get()}")
-  implementation("de.gesellix:docker-remote-api-model-1-52:2.0.202612042236")
+  implementation("de.gesellix:docker-remote-api-model-1-52:2.0.202612062145")
   implementation("de.gesellix:docker-filesocket:2.0.202612061116")
 
   implementation(libs.slf4j)
