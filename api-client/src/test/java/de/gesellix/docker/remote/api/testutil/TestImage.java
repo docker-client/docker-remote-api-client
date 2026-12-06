@@ -6,6 +6,9 @@ import java.util.Objects;
 
 public class TestImage {
 
+  public static final String REPOSITORY = "gesellix/echo-server";
+  public static final String TAG = "2.0.0-202606131519";
+
   private final EngineApiClient engineApiClient;
   private final String repository;
   private final String tag;
@@ -15,8 +18,8 @@ public class TestImage {
     this.engineApiClient = engineApiClient;
 
     this.useWindowsContainer = Objects.requireNonNull(engineApiClient.getSystemApi().systemVersion().getOs()).equalsIgnoreCase("windows");
-    this.repository = "gesellix/echo-server";
-    this.tag = "2.0.0-202606131519";
+    this.repository = REPOSITORY;
+    this.tag = TAG;
 
     // TODO consider NOT calling prepare inside the constructor
     prepare();

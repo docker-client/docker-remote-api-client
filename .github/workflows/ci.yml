@@ -75,11 +75,22 @@ jobs:
           curl -v https://registry-1.docker.io/v2/
           curl -v --head https://registry-1.docker.io/v2/gesellix/echo-server/manifests/os-windows
           go run .github/check.go
+      - name: Start DNS watcher on Windows
+        # switching the swarm mode on Windows seems to break DNS lookups for a while, see .github/dns-watch.ps1
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', '.github/dns-watch.ps1', '-LogFile', "$env:RUNNER_TEMP\dns-watch.log"
       - name: clean build
         run: ./gradlew clean build --info --stacktrace
         env:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ env.GITHUB_ACTOR }}
           ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+      - name: Show DNS watcher log on Windows
+        if: always() && matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          Get-Content "$env:RUNNER_TEMP\dns-watch.log" -ErrorAction Continue
       - name: Upload Test Results
         # see publish-test-results.yml for workflow that publishes test results without security issues for forks
         # https://github.com/marketplace/actions/publish-test-results#support-fork-repositories-and-dependabot-branches
