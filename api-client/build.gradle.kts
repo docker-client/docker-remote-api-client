@@ -6,6 +6,7 @@ plugins {
   id("groovy")
   id("org.jetbrains.kotlin.jvm")
   id("maven-publish")
+  id("java-test-fixtures")
   id("signing")
   id("io.github.ben-manes.versions")
   id("org.sonatype.gradle.plugins.scan")
@@ -93,7 +94,12 @@ dependencies {
 
   testImplementation("org.apache.commons:commons-compress:1.28.0")
   testImplementation("de.gesellix:testutil:2.0.202611282233")
-  testImplementation("de.gesellix:docker-registry:2.0.202612062222")
+}
+
+// The test fixtures (e.g. DockerRegistry) use the remote api client and its model,
+// which are implementation dependencies of the main source set.
+configurations.testFixturesImplementation {
+  extendsFrom(configurations.implementation.get())
 }
 
 tasks {
@@ -126,6 +132,15 @@ fun findProperty(s: String) = project.findProperty(s) as String?
 
 val isSnapshot = project.version == "unspecified"
 val artifactVersion = if (!isSnapshot) project.version as String else SimpleDateFormat("yyyy-MM-dd\'T\'HH-mm-ss").format(Date())!!
+
+// Consumers use the test fixtures with testFixtures("de.gesellix:docker-remote-api-client:<version>"),
+// which asks for the capability "<module>-test-fixtures". Gradle would derive it from this
+// subproject's name ("api-client-test-fixtures").
+listOf("testFixturesApiElements", "testFixturesRuntimeElements").forEach { name ->
+  configurations.named(name) {
+    outgoing.capability("de.gesellix:docker-remote-api-client-test-fixtures:$artifactVersion")
+  }
+}
 val publicationName = "dockerRemoteApiClient"
 publishing {
   repositories {
