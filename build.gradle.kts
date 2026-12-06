@@ -76,6 +76,10 @@ allprojects {
 //          .using(module("de.gesellix.okhttp3-forked:okhttp-jvm:${libs.versions.okhttp.get()}"))
 //      }
       dependencySubstitution {
+        // test dependencies like docker-registry depend on a released docker-remote-api-client,
+        // which must not end up on the classpath next to this project's own classes.
+        substitute(module("de.gesellix:docker-remote-api-client"))
+          .using(project(":api-client"))
         substitute(module("de.gesellix:docker-remote-api-model-1-41"))
           .using(module("de.gesellix:docker-remote-api-model-1-52:2.0.202612062145"))
         substitute(module("de.gesellix:docker-remote-api-model-1-44"))

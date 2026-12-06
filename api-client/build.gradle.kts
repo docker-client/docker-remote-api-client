@@ -42,12 +42,12 @@ dependencies {
     }
     implementation("de.gesellix:docker-remote-api-model-1-52") {
       version {
-        strictly("[2.0.0-202606131148,)")
+        strictly("[2.0.0-202606131148,3)")
       }
     }
     implementation("de.gesellix:docker-filesocket") {
       version {
-        strictly("[2.0.0-202606131111,)")
+        strictly("[2.0.0-202606131111,3)")
       }
     }
     listOf(
@@ -93,7 +93,7 @@ dependencies {
 
   testImplementation("org.apache.commons:commons-compress:1.28.0")
   testImplementation("de.gesellix:testutil:2.0.202611282233")
-  testImplementation("de.gesellix:docker-registry:2.0.202611282234")
+  testImplementation("de.gesellix:docker-registry:2.0.202612062222")
 }
 
 tasks {
