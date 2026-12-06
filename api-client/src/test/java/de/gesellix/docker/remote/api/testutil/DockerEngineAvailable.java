@@ -4,13 +4,14 @@ import de.gesellix.docker.remote.api.EngineApiClient;
 import de.gesellix.docker.remote.api.EngineApiClientImpl;
 import de.gesellix.docker.remote.api.LocalNodeState;
 import de.gesellix.docker.remote.api.core.LoggingExtensionsKt;
+import org.junit.jupiter.api.extension.AfterAllCallback;
+import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionConfigurationException;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestInstancePostProcessor;
-import org.junit.jupiter.api.extension.TestInstancePreDestroyCallback;
 import org.junit.platform.commons.support.HierarchyTraversalMode;
 import org.junit.platform.commons.support.ReflectionSupport;
 import org.slf4j.Logger;
@@ -34,12 +35,23 @@ public @interface DockerEngineAvailable {
 
   LocalNodeState requiredSwarmMode() default LocalNodeState.EMPTY;
 
-  class DockerEngineAvailableCondition implements ExecutionCondition, TestInstancePostProcessor, TestInstancePreDestroyCallback {
+  /**
+   * Ensures the required swarm mode before each test, and restores the previous mode after the test class.
+   * <p>
+   * Tests of a class share the swarm, so that the swarm mode doesn't change for every single test.
+   * That matters on Windows, where each change reconfigures the host's networking.
+   * Tests still clean up their own swarm resources. After a failed test, the swarm is left,
+   * so that the next test starts with a fresh one, without leftovers of the failed test.
+   * Tests that change the swarm mode themselves don't affect the following tests,
+   * because the required mode is ensured again before each test.
+   */
+  class DockerEngineAvailableCondition implements ExecutionCondition, TestInstancePostProcessor, AfterEachCallback, AfterAllCallback {
+
+    private static final ExtensionContext.Namespace NAMESPACE = ExtensionContext.Namespace.create(DockerEngineAvailableCondition.class);
+    private static final String PREVIOUS_NODE_STATE = "previousNodeState";
 
     private final EngineApiClient engineApiClient;
     private final SwarmUtil swarmUtil;
-    private LocalNodeState requiredSwarmMode;
-    private LocalNodeState previousNodeState = LocalNodeState.EMPTY;
 
     public DockerEngineAvailableCondition() {
       engineApiClient = new EngineApiClientImpl();
@@ -68,7 +80,8 @@ public @interface DockerEngineAvailable {
     public void postProcessTestInstance(Object testInstance, ExtensionContext context) throws Exception {
       initDockerClientField(testInstance);
 
-      requiredSwarmMode = testInstance.getClass().getAnnotation(DockerEngineAvailable.class).requiredSwarmMode();
+      LocalNodeState previousNodeState;
+      LocalNodeState requiredSwarmMode = requiredSwarmMode(context);
       switch (requiredSwarmMode) {
         case Active:
           previousNodeState = swarmUtil.ensureActiveSwarm();
@@ -78,9 +91,14 @@ public @interface DockerEngineAvailable {
           break;
         case EMPTY:
           // don't change anything
-          break;
+          return;
         default:
           throw new ExtensionConfigurationException("Not supported: " + requiredSwarmMode);
+      }
+      // remember the state from before the first test of the class
+      ExtensionContext.Store store = classContext(context).getStore(NAMESPACE);
+      if (store.get(PREVIOUS_NODE_STATE) == null && previousNodeState != null) {
+        store.put(PREVIOUS_NODE_STATE, previousNodeState);
       }
     }
 
@@ -98,19 +116,43 @@ public @interface DockerEngineAvailable {
     }
 
     @Override
-    public void preDestroyTestInstance(ExtensionContext context) {
-      if (previousNodeState != requiredSwarmMode) {
-        switch (previousNodeState) {
-          case Active:
-            swarmUtil.ensureActiveSwarm();
-            break;
-          case Inactive:
-            swarmUtil.ensureInactiveSwarm();
-            break;
-          default:
-            log.warn("Won't revert LocalNodeState back to {}", previousNodeState);
-        }
+    public void afterEach(ExtensionContext context) {
+      if (requiredSwarmMode(context) == LocalNodeState.Active && context.getExecutionException().isPresent()) {
+        log.info("Leaving the swarm after the failed test {}, so that the next test starts with a fresh one", context.getDisplayName());
+        swarmUtil.ensureInactiveSwarm();
       }
+    }
+
+    @Override
+    public void afterAll(ExtensionContext context) {
+      LocalNodeState requiredSwarmMode = requiredSwarmMode(context);
+      LocalNodeState previousNodeState = context.getStore(NAMESPACE).get(PREVIOUS_NODE_STATE, LocalNodeState.class);
+      if (previousNodeState == null || previousNodeState == requiredSwarmMode) {
+        return;
+      }
+      switch (previousNodeState) {
+        case Active:
+          swarmUtil.ensureActiveSwarm();
+          break;
+        case Inactive:
+          swarmUtil.ensureInactiveSwarm();
+          break;
+        default:
+          log.warn("Won't revert LocalNodeState back to {}", previousNodeState);
+      }
+    }
+
+    private static LocalNodeState requiredSwarmMode(ExtensionContext context) {
+      DockerEngineAvailable annotation = context.getRequiredTestClass().getAnnotation(DockerEngineAvailable.class);
+      return annotation == null ? LocalNodeState.EMPTY : annotation.requiredSwarmMode();
+    }
+
+    private static ExtensionContext classContext(ExtensionContext context) {
+      ExtensionContext classContext = context;
+      while (classContext.getTestMethod().isPresent() && classContext.getParent().isPresent()) {
+        classContext = classContext.getParent().get();
+      }
+      return classContext;
     }
   }
 }
