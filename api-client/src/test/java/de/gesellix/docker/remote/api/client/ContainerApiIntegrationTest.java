@@ -23,6 +23,7 @@ import de.gesellix.docker.remote.api.core.ClientException;
 import de.gesellix.docker.remote.api.core.Frame;
 import de.gesellix.docker.remote.api.core.LoggingExtensionsKt;
 import de.gesellix.docker.remote.api.core.StreamCallback;
+import de.gesellix.docker.remote.api.core.StreamTimeoutException;
 import de.gesellix.docker.remote.api.testutil.DisabledIfDaemonOnWindowsOs;
 import de.gesellix.docker.remote.api.testutil.DisabledIfNotPausable;
 import de.gesellix.docker.remote.api.testutil.DockerEngineAvailable;
@@ -72,6 +73,7 @@ import static java.util.Collections.singletonMap;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -725,12 +727,24 @@ class ContainerApiIntegrationTest {
     containerApi.containerStart("container-stats-test", null);
 
     Duration timeout = Duration.of(5, SECONDS);
-    LogObjectStreamCallback callback = new LogObjectStreamCallback();
+    List<Exception> failures = new ArrayList<>();
+    LogObjectStreamCallback callback = new LogObjectStreamCallback() {
+      @Override
+      public void onFailed(Exception e) {
+        failures.add(e);
+      }
+    };
 
-    containerApi.containerStats("container-stats-test", null, null, callback, timeout.toMillis());
-    assertFalse(callback.elements.isEmpty());
-
-    removeContainer(engineApiClient, "container-stats-test");
+    try {
+      // following the stats only ends with the timeout, which is reported as failure
+      containerApi.containerStats("container-stats-test", null, null, callback, timeout.toMillis());
+      assertFalse(callback.elements.isEmpty());
+      assertEquals(1, failures.size());
+      assertInstanceOf(StreamTimeoutException.class, failures.get(0));
+    }
+    finally {
+      removeContainer(engineApiClient, "container-stats-test");
+    }
   }
 
   @Test

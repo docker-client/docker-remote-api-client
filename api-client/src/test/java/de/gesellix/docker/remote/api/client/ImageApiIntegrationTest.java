@@ -1,11 +1,14 @@
 package de.gesellix.docker.remote.api.client;
 
+import de.gesellix.docker.remote.api.core.StreamTimeoutException;
 import static de.gesellix.docker.remote.api.testutil.Constants.LABEL_KEY;
 import static de.gesellix.docker.remote.api.testutil.Constants.LABEL_VALUE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -139,6 +142,49 @@ class ImageApiIntegrationTest {
 
     imageApi.imageDelete("test:build", null, null);
     imageApi.imageDelete("test:build-base", null, null);
+  }
+
+  @Test
+  public void imageBuildTimeoutEndsTheStreamAndFails() throws IOException {
+    // the Windows variant of the test image has no `sleep`
+    assumeFalse(testImage.isWindowsContainer());
+    File contextDir = Files.createTempDirectory("build-timeout").toFile();
+    Files.write(new File(contextDir, "Dockerfile").toPath(), asList(
+        "FROM " + testImage.getImageWithTag(),
+        "RUN sleep 30"));
+    InputStream buildContext = newBuildContext(contextDir);
+
+    List<Exception> failures = new ArrayList<>();
+    List<Boolean> finished = new ArrayList<>();
+    StreamCallback<BuildInfo> callback = new StreamCallback<BuildInfo>() {
+      @Override
+      public void onNext(BuildInfo element) {
+        log.info("{}", element);
+      }
+
+      @Override
+      public void onFailed(Exception e) {
+        failures.add(e);
+      }
+
+      @Override
+      public void onFinished() {
+        finished.add(true);
+      }
+    };
+
+    long start = System.nanoTime();
+    imageApi.imageBuild(null, "test:build-timeout", null, null, null, null, null, null,
+        null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null,
+        null, null, null, null, buildContext,
+        callback, Duration.of(3, ChronoUnit.SECONDS).toMillis());
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+    assertTrue(elapsed.compareTo(Duration.of(15, ChronoUnit.SECONDS)) < 0, "the build should be aborted soon after the timeout, took " + elapsed);
+    assertTrue(finished.isEmpty());
+    assertEquals(1, failures.size());
+    assertInstanceOf(StreamTimeoutException.class, failures.get(0));
   }
 
   InputStream newBuildContext(File baseDirectory) throws IOException {

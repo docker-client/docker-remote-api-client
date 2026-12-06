@@ -31,6 +31,7 @@ import de.gesellix.docker.remote.api.ImageSummary
 import de.gesellix.docker.remote.api.PushImageInfo
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
+import de.gesellix.docker.remote.api.core.collectInto
 import de.gesellix.docker.remote.api.core.ClientException
 import de.gesellix.docker.remote.api.core.LoggingCallback
 import de.gesellix.docker.remote.api.core.MultiValueMap
@@ -44,9 +45,6 @@ import de.gesellix.docker.remote.api.core.SuccessStream
 import de.gesellix.docker.remote.api.core.toMultiValue
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import okio.source
 import java.io.InputStream
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -255,15 +253,7 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
 
     return when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeout.toMillis()) {
-              actualCallback.onStarting(this@launch::cancel)
-              ((localVarResponse as SuccessStream<*>).data as Flow<BuildInfo?>).collect { actualCallback.onNext(it) }
-              actualCallback.onFinished()
-            }
-          }
-        }
+        ((localVarResponse as SuccessStream<*>).data as Flow<BuildInfo?>).collectInto(actualCallback, timeout.toMillis())
         Unit
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
@@ -594,15 +584,7 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
 
     return when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeout.toMillis()) {
-              actualCallback.onStarting(this@launch::cancel)
-              ((localVarResponse as SuccessStream<*>).data as Flow<CreateImageInfo?>).collect { actualCallback.onNext(it) }
-              actualCallback.onFinished()
-            }
-          }
-        }
+        ((localVarResponse as SuccessStream<*>).data as Flow<CreateImageInfo?>).collectInto(actualCallback, timeout.toMillis())
         Unit
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
@@ -1023,15 +1005,7 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
 
     return when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeout.toMillis()) {
-              actualCallback.onStarting(this@launch::cancel)
-              ((localVarResponse as SuccessStream<*>).data as Flow<CreateImageInfo>).collect { actualCallback.onNext(it) }
-              actualCallback.onFinished()
-            }
-          }
-        }
+        ((localVarResponse as SuccessStream<*>).data as Flow<CreateImageInfo>).collectInto(actualCallback, timeout.toMillis())
         Unit
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
@@ -1162,15 +1136,7 @@ class ImageApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pro
 
     return when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeout.toMillis()) {
-              actualCallback.onStarting(this@launch::cancel)
-              ((localVarResponse as SuccessStream<*>).data as Flow<PushImageInfo>).collect { actualCallback.onNext(it) }
-              actualCallback.onFinished()
-            }
-          }
-        }
+        ((localVarResponse as SuccessStream<*>).data as Flow<PushImageInfo>).collectInto(actualCallback, timeout.toMillis())
         Unit
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")

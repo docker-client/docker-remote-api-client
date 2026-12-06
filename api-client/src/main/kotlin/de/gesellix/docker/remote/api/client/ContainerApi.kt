@@ -32,6 +32,7 @@ import de.gesellix.docker.remote.api.ContainerWaitResponse
 import de.gesellix.docker.remote.api.FilesystemChange
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
+import de.gesellix.docker.remote.api.core.collectInto
 import de.gesellix.docker.remote.api.core.ClientException
 import de.gesellix.docker.remote.api.core.Frame
 import de.gesellix.docker.remote.api.core.MultiValueMap
@@ -44,9 +45,6 @@ import de.gesellix.docker.remote.api.core.Success
 import de.gesellix.docker.remote.api.core.SuccessBidirectionalStream
 import de.gesellix.docker.remote.api.core.SuccessStream
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import okhttp3.RequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -222,27 +220,10 @@ class ContainerApi(dockerClientConfig: DockerClientConfig = defaultClientConfig,
       ResponseType.Informational -> {
         when (localVarResponse) {
           is SuccessBidirectionalStream ->
-            runBlocking {
-              launch {
-                withTimeout(timeoutMillis) {
-                  callback.onStarting(this@launch::cancel)
-                  callback.attachInput(localVarResponse.socket.sink)
-                  localVarResponse.data.collect { callback.onNext(it) }
-                  callback.onFinished()
-                }
-              }
-            }
+            localVarResponse.data.collectInto(callback, timeoutMillis, attachInput = { callback.attachInput(localVarResponse.socket.sink) })
 
           else ->
-            runBlocking {
-              launch {
-                withTimeout(timeoutMillis) {
-                  callback.onStarting(this@launch::cancel)
-                  (localVarResponse as SuccessStream<Frame>).data.collect { callback.onNext(it) }
-                  callback.onFinished()
-                }
-              }
-            }
+            (localVarResponse as SuccessStream<Frame>).data.collectInto(callback, timeoutMillis)
         }
       }
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
@@ -865,15 +846,7 @@ class ContainerApi(dockerClientConfig: DockerClientConfig = defaultClientConfig,
 
     when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeoutMillis) {
-              callback.onStarting(this@launch::cancel)
-              (localVarResponse as SuccessStream<Frame>).data.collect { callback.onNext(it) }
-              callback.onFinished()
-            }
-          }
-        }
+        (localVarResponse as SuccessStream<Frame>).data.collectInto(callback, timeoutMillis)
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
@@ -1316,15 +1289,7 @@ class ContainerApi(dockerClientConfig: DockerClientConfig = defaultClientConfig,
 
     return when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeoutMillis) {
-              callback.onStarting(this@launch::cancel)
-              (localVarResponse as SuccessStream<*>).data.collect { callback.onNext(it) }
-              callback.onFinished()
-            }
-          }
-        }
+        (localVarResponse as SuccessStream<*>).data.collectInto(callback, timeoutMillis)
         Unit
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")

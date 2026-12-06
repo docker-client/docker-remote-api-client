@@ -24,6 +24,7 @@ import de.gesellix.docker.remote.api.SystemInfo
 import de.gesellix.docker.remote.api.SystemVersion
 import de.gesellix.docker.remote.api.core.ApiClient
 import de.gesellix.docker.remote.api.core.ClientError
+import de.gesellix.docker.remote.api.core.collectInto
 import de.gesellix.docker.remote.api.core.ClientException
 import de.gesellix.docker.remote.api.core.MultiValueMap
 import de.gesellix.docker.remote.api.core.RequestConfig
@@ -35,9 +36,6 @@ import de.gesellix.docker.remote.api.core.Success
 import de.gesellix.docker.remote.api.core.SuccessStream
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.net.Proxy
 
 class SystemApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, proxy: Proxy?) : ApiClient(dockerClientConfig, proxy) {
@@ -186,15 +184,7 @@ class SystemApi(dockerClientConfig: DockerClientConfig = defaultClientConfig, pr
 
     when (localVarResponse.responseType) {
       ResponseType.Success -> {
-        runBlocking {
-          launch {
-            withTimeout(timeoutMillis) {
-              callback.onStarting(this@launch::cancel)
-              ((localVarResponse as SuccessStream<*>).data as Flow<EventMessage?>).collect { callback.onNext(it) }
-              callback.onFinished()
-            }
-          }
-        }
+        ((localVarResponse as SuccessStream<*>).data as Flow<EventMessage?>).collectInto(callback, timeoutMillis)
       }
       ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
       ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
