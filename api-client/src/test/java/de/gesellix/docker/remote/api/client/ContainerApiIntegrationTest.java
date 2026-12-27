@@ -30,7 +30,7 @@ import de.gesellix.docker.remote.api.testutil.DockerEngineAvailable;
 import de.gesellix.docker.remote.api.testutil.EnabledIfSupportsWebSocket;
 import de.gesellix.docker.remote.api.testutil.Failsafe;
 import de.gesellix.docker.remote.api.testutil.InjectDockerClient;
-import de.gesellix.docker.remote.api.testutil.SocatContainer;
+import de.gesellix.docker.remote.api.testutil.ProxyContainer;
 import de.gesellix.docker.remote.api.testutil.TarUtil;
 import de.gesellix.docker.remote.api.testutil.TestImage;
 import de.gesellix.docker.websocket.DefaultWebSocketListener;
@@ -785,8 +785,8 @@ class ContainerApiIntegrationTest {
   @Test
   @EnabledIfSupportsWebSocket
   public void containerAttachWebSocket() throws InterruptedException {
-    SocatContainer socatContainer = new SocatContainer(engineApiClient);
-    EngineApiClient tcpClient = socatContainer.startSocatContainer();
+    ProxyContainer proxyContainer = new ProxyContainer(engineApiClient);
+    EngineApiClient tcpClient = proxyContainer.startProxyContainer();
 
     removeContainer(engineApiClient, "container-attach-ws-non-interactive-test");
 
@@ -851,7 +851,7 @@ class ContainerApiIntegrationTest {
     System.out.println("Received: " + receivedMessages);
 
     webSocket.close(NORMAL_CLOSURE.getCode(), "cleanup");
-    socatContainer.stopSocatContainer();
+    proxyContainer.stopProxyContainer();
 
     assertTrue(success);
 
