@@ -7,7 +7,7 @@
 # The timestamps can be matched with the test log (e.g. "Registry not reachable after swarm init").
 param(
   [Parameter(Mandatory = $true)][string]$LogFile,
-  [string]$Name = "registry-1.docker.io",
+  [string]$Name = "ghcr.io",
   [int]$IntervalMs = 1000
 )
 
