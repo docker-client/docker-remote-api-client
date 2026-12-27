@@ -72,9 +72,9 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: |
           nslookup registry-1.docker.io
-          curl -v https://registry-1.docker.io/
           curl -v https://registry-1.docker.io/v2/
-          curl -v --head https://registry-1.docker.io/v2/gesellix/echo-server/manifests/os-windows
+          nslookup ghcr.io
+          curl -v https://ghcr.io/v2/
           go run .github/check.go
       - name: Start DNS watcher on Windows
         # switching the swarm mode on Windows seems to break DNS lookups for a while, see .github/dns-watch.ps1

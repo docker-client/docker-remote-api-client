@@ -36,7 +36,7 @@ public class DockerRegistry {
     this.containerApi = new ContainerApi(dockerClientConfig);
     this.imageApi = new ImageApi(dockerClientConfig);
 
-    final String defaultImageNameWithTag = "ghcr.io/gesellix/distribution:3.1.1";
+    final String defaultImageNameWithTag = "ghcr.io/docker-client/registry:3.1.5-1";
     imageNameWithTag = System.getProperty("DOCKER_REGISTRY_IMAGE_OVERRIDE", defaultImageNameWithTag);
   }
 

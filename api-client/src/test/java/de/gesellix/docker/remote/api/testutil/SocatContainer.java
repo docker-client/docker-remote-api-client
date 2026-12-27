@@ -21,8 +21,8 @@ public class SocatContainer {
 
   public SocatContainer(EngineApiClient engineApiClient) {
     this.engineApiClient = engineApiClient;
-    this.repository = "gesellix/socat";
-    this.tag = "os-linux";
+    this.repository = "ghcr.io/docker-client/socat";
+    this.tag = "1.0.0";
   }
 
   public EngineApiClient getEngineApiClient() {

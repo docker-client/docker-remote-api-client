@@ -6,8 +6,8 @@ import java.util.Objects;
 
 public class TestImage {
 
-  public static final String REPOSITORY = "gesellix/echo-server";
-  public static final String TAG = "2.0.0-202606131519";
+  public static final String REPOSITORY = "ghcr.io/docker-client/echo-server";
+  public static final String TAG = "2.1.1";
 
   private final EngineApiClient engineApiClient;
   private final String repository;
