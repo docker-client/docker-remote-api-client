@@ -93,7 +93,7 @@ dependencies {
   testRuntimeOnly("net.bytebuddy:byte-buddy:1.18.17")
 
   testImplementation("org.apache.commons:commons-compress:1.28.0")
-  testImplementation("de.gesellix:testutil:2.0.202611282233")
+  testImplementation("de.gesellix:testutil:2.0.202612291907")
 }
 
 // The test fixtures (e.g. DockerRegistry) use the remote api client and its model,
